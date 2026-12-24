@@ -19,11 +19,11 @@ const Oscuro = (() => {
     :where(html) { color: rgb(232, 232, 232); }
     :where(svg:not([fill])) { fill: rgb(232, 232, 232); }
     svg [fill="#000" i], svg [fill="#000000" i], svg [fill="black" i] { fill: rgb(232, 232, 232); }
-    [data-chill-focus] { background-color: rgb(52, 52, 57) !important; }
+    [data-chill-focus] { background-color: rgb(68, 68, 74) !important; }
     ${INLINE.map((p) => `[data-chill~="${p}"] { ${p}: var(--chill-i-${p}) !important; }`).join('\n')}
   `;
   // Mientras cargan los estilos de la página, para que no haya destello blanco.
-  const EARLY = 'html, body { background: rgb(24, 24, 27) !important; }';
+  const EARLY = 'html, body { background: rgb(40, 40, 42) !important; }';
 
   const roots = new Map(); // documento o shadow root -> { tag, observer }
   let parsed = new WeakMap(); // hoja -> { count, css }

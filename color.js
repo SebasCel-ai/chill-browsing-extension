@@ -37,17 +37,17 @@ const Color = (() => {
 
   function shift([L, C, h], role) {
     if (role === 'fg') return L >= .75 ? [L, C, h] : [.93 - L * .24, Math.min(C, .13), h];
-    if (role === 'bd') return L > .5 ? [.5 - (L - .5) * .32, Math.min(C, .12), h] : [Math.max(L, .4), C, h];
+    if (role === 'bd') return L > .5 ? [.5 - (L - .5) * .22, Math.min(C, .12), h] : [Math.max(L, .4), C, h];
     if (L <= .5) return [L, C, h];
     // El amarillo oscurecido se ve verde sucio: mejor un gris cálido.
     const yellow = Math.max(0, 1 - Math.abs(h - 1.75) / .5) * Math.min(1, Math.max(0, L - .75) / .1);
     if (yellow > 0) C *= 1 - .85 * yellow;
     // Blanco y grises quedan casi negros; un color de marca solo se atenúa.
-    const floor = .215 + Math.min(C / .15, 1) * .24;
+    const floor = .27 + Math.min(C / .15, 1) * .185;
     const dark = .5 - (.5 - floor) * Math.min((L - .5) / .45, 1);
     // El blanco puro queda un poco más claro que el gris de fondo, para que
     // tarjetas y campos se distingan de la página, igual que en la original.
-    return [dark + Math.max(0, L - .95) * .9, Math.min(C, .15), h];
+    return [dark + Math.max(0, L - .95) * 1.1, Math.min(C, .15), h];
   }
 
   // Devuelve [r, g, b, alfa] o null si no es un color que sepamos leer.

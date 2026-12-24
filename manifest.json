@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Chill Browsing",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "description": "Modo oscuro para todas las páginas y modo minimalista por sitio.",
   "permissions": ["storage"],
   "host_permissions": ["http://*/*", "https://*/*"],
