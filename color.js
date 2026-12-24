@@ -40,8 +40,11 @@ const Color = (() => {
     if (role === 'bd') return L > .5 ? [.5 - (L - .5) * .32, Math.min(C, .12), h] : [Math.max(L, .4), C, h];
     if (L <= .5) return [L, C, h];
     // Blanco y grises quedan casi negros; un color de marca solo se atenúa.
-    const floor = .21 + Math.min(C / .15, 1) * .24;
-    return [.5 - (.5 - floor) * (L - .5) * 2, Math.min(C, .15), h];
+    const floor = .215 + Math.min(C / .15, 1) * .24;
+    const dark = .5 - (.5 - floor) * Math.min((L - .5) / .45, 1);
+    // El blanco puro queda un poco más claro que el gris de fondo, para que
+    // tarjetas y campos se distingan de la página, igual que en la original.
+    return [dark + Math.max(0, L - .95) * .9, Math.min(C, .15), h];
   }
 
   // Devuelve [r, g, b, alfa] o null si no es un color que sepamos leer.

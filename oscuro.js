@@ -19,6 +19,7 @@ const Oscuro = (() => {
     :where(html) { color: rgb(232, 232, 232); }
     :where(svg:not([fill])) { fill: rgb(232, 232, 232); }
     svg [fill="#000" i], svg [fill="#000000" i], svg [fill="black" i] { fill: rgb(232, 232, 232); }
+    [data-chill-focus] { background-color: rgb(52, 52, 57) !important; }
     ${INLINE.map((p) => `[data-chill~="${p}"] { ${p}: var(--chill-i-${p}) !important; }`).join('\n')}
   `;
   // Mientras cargan los estilos de la página, para que no haya destello blanco.
@@ -36,10 +37,9 @@ const Oscuro = (() => {
     const add = (name, value, prop) => {
       out += `${name}: ${value}${all || style.getPropertyPriority(prop) ? ' !important' : ''}; `;
     };
-    const masked = ['mask-image', '-webkit-mask-image', 'mask', '-webkit-mask'].some((p) => {
-      const v = style.getPropertyValue(p);
-      return v && v !== 'none';
-    });
+    // Una máscara con imagen es un ícono; con degradado es solo un recorte.
+    const masked = ['mask-image', '-webkit-mask-image', 'mask', '-webkit-mask']
+      .some((p) => /url\(|var\(/.test(style.getPropertyValue(p)));
     for (const p in SHORTHANDS) {
       const v = style.getPropertyValue(p);
       if (v.includes('var(')) add(p, Color.convertValue(v, masked && p === 'background' ? 'fg' : SHORTHANDS[p], base), p);
@@ -226,6 +226,17 @@ const Oscuro = (() => {
     roots.forEach((_, root) => build(root));
   }
   document.addEventListener('DOMContentLoaded', ready);
+
+  // El campo donde escribes se aclara un poco para que se note. Si el campo es
+  // transparente no se toca, porque el fondo lo pone su contenedor.
+  document.addEventListener('focusin', (e) => {
+    const el = e.composedPath()[0];
+    if (!active || !el.matches?.('input:not([type=checkbox], [type=radio], [type=range], [type=color], [type=button], [type=submit], [type=reset], [type=image], [type=file]), textarea, select')) return;
+    const [r, g, b, a = 1] = getComputedStyle(el).backgroundColor.match(/[\d.]+/g).map(Number);
+    if (a < .5 || Math.max(r, g, b) > 80) return;
+    el.dataset.chillFocus = '';
+    el.addEventListener('blur', () => { delete el.dataset.chillFocus; }, { once: true });
+  });
   // Algunas páginas agregan reglas por código sin avisar: se revisa a ratos,
   // y si nada cambió no se rehace nada.
   setInterval(() => {

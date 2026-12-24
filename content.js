@@ -46,21 +46,31 @@
     setStyle(cleanTag, cleanCss());
   }
 
-  // ¿La página es clara? Se mide el fondo en cinco puntos de la ventana.
+  // ¿La página tiene partes claras? Se mira el fondo en una cuadrícula de
+  // puntos, sin contar fotos. Con que una quinta parte sea clara, se oscurece:
+  // las partes que ya eran oscuras no cambian.
   function pageIsLight() {
-    const points = [[.5, .5], [.5, .15], [.15, .5], [.85, .5], [.5, .85]];
-    let light = 0;
-    for (const [x, y] of points) {
-      if (luminance(document.elementFromPoint(innerWidth * x, innerHeight * y)) > .5) light++;
+    let light = 0, total = 0;
+    for (let x = .1; x < 1; x += .2) {
+      for (let y = .1; y < 1; y += .2) {
+        const value = luminance(document.elementFromPoint(innerWidth * x, innerHeight * y));
+        if (value === null) continue;
+        total++;
+        if (value > .5) light++;
+      }
     }
-    return light >= 3;
+    return total ? light / total >= .2 : luminance(null) > .5;
   }
-  function luminance(el) {
+  // Brillo de 0 a 1, o null si ahí hay una foto.
+  function luminance(start) {
+    if (start?.matches('img, video, canvas, iframe')) return null;
     // <body> va al final: su fondo pinta toda la ventana aunque sea más corto.
     const chain = [];
-    for (; el; el = el.parentElement) chain.push(el);
+    for (let el = start; el; el = el.parentElement) chain.push(el);
     for (const el of [...chain, document.body]) {
-      const m = getComputedStyle(el).backgroundColor.match(/^rgba?\((.+)\)$/)?.[1].split(/[ ,/]+/).map(Number);
+      const style = getComputedStyle(el);
+      const m = style.backgroundColor.match(/^rgba?\((.+)\)$/)?.[1].split(/[ ,/]+/).map(Number);
+      if (start && style.backgroundImage.includes('url(') && el.clientWidth > 200) return null;
       if (m && (m[3] ?? 1) > .5) return (.299 * m[0] + .587 * m[1] + .114 * m[2]) / 255;
     }
     const scheme = getComputedStyle(document.documentElement).colorScheme;
