@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Chill Browsing",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "Modo oscuro para todas las páginas y modo minimalista por sitio.",
   "permissions": ["storage"],
   "host_permissions": ["http://*/*", "https://*/*"],
@@ -10,7 +10,7 @@
   "content_scripts": [
     {
       "matches": ["http://*/*", "https://*/*"],
-      "js": ["color.js", "oscuro.js", "reglas.js", "content.js"],
+      "js": ["color.js", "oscuro.js", "ajustes.js", "reglas.js", "content.js"],
       "all_frames": true,
       "run_at": "document_start"
     }

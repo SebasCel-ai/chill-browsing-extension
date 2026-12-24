@@ -39,6 +39,9 @@ const Color = (() => {
     if (role === 'fg') return L >= .75 ? [L, C, h] : [.93 - L * .24, Math.min(C, .13), h];
     if (role === 'bd') return L > .5 ? [.5 - (L - .5) * .32, Math.min(C, .12), h] : [Math.max(L, .4), C, h];
     if (L <= .5) return [L, C, h];
+    // El amarillo oscurecido se ve verde sucio: mejor un gris cálido.
+    const yellow = Math.max(0, 1 - Math.abs(h - 1.75) / .5) * Math.min(1, Math.max(0, L - .75) / .1);
+    if (yellow > 0) C *= 1 - .85 * yellow;
     // Blanco y grises quedan casi negros; un color de marca solo se atenúa.
     const floor = .215 + Math.min(C / .15, 1) * .24;
     const dark = .5 - (.5 - floor) * Math.min((L - .5) / .45, 1);
@@ -79,7 +82,10 @@ const Color = (() => {
     const c = parse(text);
     let out = text;
     if (c) {
-      const rgb = lchToRgb(shift(rgbToLch(c.slice(0, 3)), role));
+      const lch = rgbToLch(c.slice(0, 3));
+      const rgb = lchToRgb(shift(lch, role));
+      // El texto oscuro semitransparente necesita más cuerpo al volverse claro.
+      if (role === 'fg' && lch[0] < .5 && c[3] >= .3) c[3] = Math.min(1, +(c[3] * 1.25).toFixed(3));
       out = c[3] === 1 ? `rgb(${rgb.join(', ')})` : `rgba(${rgb.join(', ')}, ${c[3]})`;
     }
     cache.set(key, out);

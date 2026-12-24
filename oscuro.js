@@ -29,6 +29,7 @@ const Oscuro = (() => {
   let parsed = new WeakMap(); // hoja -> { count, css }
   const remote = new Map(); // dirección -> hoja descargada
   let active = false;
+  let extra = ''; // retoques de este sitio, de ajustes.js
   let timer = 0;
 
   // --- Convertir hojas de estilo ---------------------------------------------
@@ -137,6 +138,7 @@ const Oscuro = (() => {
       if (body) css += media ? `@media ${media} {\n${body}}\n` : body;
     }
     if (root === document && document.readyState === 'loading' && !document.body?.children.length) css += EARLY;
+    if (root === document) css += extra;
     if (tag.textContent !== css) tag.textContent = css;
     const parent = root === document ? document.documentElement : root;
     if (parent && (tag.parentNode !== parent || (root === document && document.body && tag.nextElementSibling === document.body))) parent.append(tag);
@@ -259,8 +261,9 @@ const Oscuro = (() => {
   }
 
   return {
-    set(on) {
+    set(on, css = '') {
       if (on === active) return;
+      extra = css;
       active = on;
       if (on) watch(document);
       else { [...roots.keys()].forEach(stop); parsed = new WeakMap(); }

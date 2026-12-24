@@ -18,6 +18,7 @@ Después de cambiar algo, dale a recargar en `chrome://extensions` y recarga la 
 - `content.js`: decide qué modos van en cada página.
 - `oscuro.js`: lee los estilos de la página y aplica el modo oscuro.
 - `color.js`: convierte cada color a su versión oscura.
+- `ajustes.js`: retoques del modo oscuro para sitios puntuales.
 - `reglas.js`: qué esconde el modo minimalista en cada sitio.
 - `popup.html` y `popup.js`: la ventana de la extensión.
 - `background.js`: los atajos de teclado.

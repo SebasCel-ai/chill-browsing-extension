@@ -25,7 +25,8 @@
   }
 
   const site = () => state.sites[host] || {};
-  const rules = REGLAS[Object.keys(REGLAS).find((d) => host === d || host.endsWith('.' + d))];
+  const forSite = (list, h) => list[Object.keys(list).find((d) => h === d || h.endsWith('.' + d))];
+  const rules = forSite(REGLAS, host);
   const minimalOn = () => !!rules && site().minimal === true;
 
   function darkOn() {
@@ -42,7 +43,7 @@
   }
 
   function render() {
-    Oscuro.set(darkOn());
+    Oscuro.set(darkOn(), forSite(AJUSTES, clean(location.hostname)));
     setStyle(cleanTag, cleanCss());
   }
 
