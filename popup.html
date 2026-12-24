@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<title>Chill Browsing</title>
+<style>
+  :root { color-scheme: dark; }
+  body { width: 268px; margin: 0; padding: 16px; background: #111; color: #e8e8e8; font: 14px/1.4 system-ui, sans-serif; }
+  label { display: flex; justify-content: space-between; align-items: center; min-height: 34px; }
+  input { width: 18px; height: 18px; accent-color: #e8e8e8; margin: 0; }
+  label:has(:disabled) { color: #6b6b6b; }
+  h2 { font-size: 13px; font-weight: 500; color: #a0a0a0; margin: 10px 0 4px; padding-top: 14px; border-top: 1px solid #2a2a2a; overflow-wrap: anywhere; }
+  p { color: #a0a0a0; margin: 0 0 6px; }
+  [hidden] { display: none !important; }
+</style>
+<label>Modo oscuro en todas <input type="checkbox" id="dark"></label>
+<div id="site" hidden>
+  <h2 id="host"></h2>
+  <label>Oscuro en esta página <input type="checkbox" id="siteDark"></label>
+  <p id="already" hidden>Esta página ya es oscura.</p>
+  <label>Modo minimalista <input type="checkbox" id="siteMinimal" disabled></label>
+</div>
+<p id="none" hidden>Esta página no se puede modificar. Si acabas de instalar la extensión, recarga la página.</p>
+<script src="popup.js"></script>
+</html>

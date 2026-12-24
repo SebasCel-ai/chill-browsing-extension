@@ -1,0 +1,20 @@
+{
+  "manifest_version": 3,
+  "name": "Chill Browsing",
+  "version": "0.1.0",
+  "description": "Modo oscuro para todas las páginas y modo minimalista por sitio.",
+  "permissions": ["storage"],
+  "background": { "service_worker": "background.js" },
+  "action": { "default_popup": "popup.html", "default_title": "Chill Browsing" },
+  "content_scripts": [
+    {
+      "matches": ["http://*/*", "https://*/*"],
+      "js": ["reglas.js", "content.js"],
+      "run_at": "document_start"
+    }
+  ],
+  "commands": {
+    "toggle-dark": { "suggested_key": { "default": "Alt+Shift+D" }, "description": "Modo oscuro en esta página" },
+    "toggle-minimal": { "suggested_key": { "default": "Alt+Shift+M" }, "description": "Modo minimalista en esta página" }
+  }
+}
