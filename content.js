@@ -1,33 +1,21 @@
 (() => {
   if (!document.contentType || !document.contentType.includes('html')) return;
 
-  const host = location.hostname.replace(/^www\./, '');
+  // Los marcos siguen los ajustes de la página que los contiene.
+  const framed = window !== window.top;
+  const clean = (h) => h.replace(/^www\./, '');
+  const top = location.ancestorOrigins;
+  const host = clean(framed && top.length ? new URL(top[top.length - 1]).hostname || location.hostname : location.hostname);
+  const lightKey = clean(location.hostname) + (framed ? '#marco' : '');
   const DEFAULTS = { dark: true, sites: {}, light: {} };
   let state = { ...DEFAULTS };
 
-  // --- Modo oscuro -------------------------------------------------------
-  // Invierte las páginas claras y vuelve a invertir fotos y videos para que
-  // conserven sus colores. Las páginas que ya son oscuras no se tocan.
-  const FLIP = 'invert(.93) hue-rotate(180deg)';
-  const DARK_CSS = `
-    html { background: #fff !important; filter: ${FLIP} !important; }
-    img, video, [style*="background-image"], svg image,
-    iframe[src*="youtube.com/embed"], iframe[src*="youtube-nocookie.com"],
-    iframe[src*="player.vimeo.com"], iframe[src*="player.twitch.tv"] {
-      filter: invert(1) hue-rotate(180deg) !important;
-    }
-    [style*="background-image"] :is(img, video) { filter: none !important; }
-    /* Pantalla completa y ventanas emergentes se dibujan fuera de <html>. */
-    :fullscreen, :fullscreen :is(img, video, [style*="background-image"]) { filter: none !important; }
-    dialog:modal, [popover]:popover-open { filter: ${FLIP} !important; }
-  `;
-
-  const darkTag = makeStyle('chill-dark');
   const cleanTag = makeStyle('chill-clean');
 
   function makeStyle(id) {
     const el = document.createElement('style');
     el.id = id;
+    el.dataset.chillTag = '';
     return el;
   }
   function setStyle(el, css) {
@@ -44,7 +32,7 @@
     // Lo que elegiste para esta página manda sobre el modo automático.
     if (site().dark === 'on') return true;
     if (site().dark === 'off') return false;
-    return state.dark && state.light[host] === true;
+    return state.dark && state.light[lightKey] === true;
   }
 
   function cleanCss() {
@@ -54,20 +42,17 @@
   }
 
   function render() {
-    setStyle(darkTag, darkOn() ? DARK_CSS : '');
+    Oscuro.set(darkOn());
     setStyle(cleanTag, cleanCss());
   }
 
-  // ¿La página es clara? Se mide su fondo real, sin nuestro estilo puesto.
+  // ¿La página es clara? Se mide el fondo en cinco puntos de la ventana.
   function pageIsLight() {
-    const wasOn = darkTag.isConnected;
-    if (wasOn) darkTag.remove();
     const points = [[.5, .5], [.5, .15], [.15, .5], [.85, .5], [.5, .85]];
     let light = 0;
     for (const [x, y] of points) {
       if (luminance(document.elementFromPoint(innerWidth * x, innerHeight * y)) > .5) light++;
     }
-    if (wasOn) document.documentElement.append(darkTag);
     return light >= 3;
   }
   function luminance(el) {
@@ -84,10 +69,10 @@
   }
   async function measure() {
     if (!document.body || document.hidden || document.fullscreenElement) return;
-    const isLight = pageIsLight();
-    if (state.light[host] === isLight) return;
+    const isLight = Oscuro.without(pageIsLight);
+    if (state.light[lightKey] === isLight) return;
     const { light = {} } = await chrome.storage.local.get('light');
-    light[host] = isLight;
+    light[lightKey] = isLight;
     state.light = light;
     render();
     chrome.storage.local.set({ light });
@@ -102,7 +87,7 @@
 
   // --- Arranque ------------------------------------------------------------
   chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
-    if (msg.type === 'state') reply({ host, dark: darkOn(), alreadyDark: !darkOn() && state.light[host] === false, minimal: minimalOn(), hasRules: !!rules });
+    if (msg.type === 'state') reply({ host, dark: darkOn(), alreadyDark: !darkOn() && state.light[lightKey] === false, minimal: minimalOn(), hasRules: !!rules });
     if (msg.type === 'toggle-dark') updateSite((s) => { s.dark = darkOn() ? 'off' : 'on'; });
     if (msg.type === 'toggle-minimal' && rules) updateSite((s) => { s.minimal = !s.minimal; });
   });

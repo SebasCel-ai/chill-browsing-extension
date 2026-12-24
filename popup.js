@@ -2,7 +2,7 @@ const $ = (id) => document.getElementById(id);
 let tabId = null;
 
 // Pregunta a la página su estado. Falla en páginas internas del navegador.
-const ask = (type) => chrome.tabs.sendMessage(tabId, { type }).catch(() => null);
+const ask = (type) => chrome.tabs.sendMessage(tabId, { type }, { frameId: 0 }).catch(() => null);
 
 async function render() {
   const { dark } = await chrome.storage.local.get({ dark: true });
