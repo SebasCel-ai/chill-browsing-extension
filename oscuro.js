@@ -19,6 +19,10 @@ const Oscuro = (() => {
     :where(html) { color: rgb(232, 232, 232); }
     :where(svg:not([fill])) { fill: rgb(232, 232, 232); }
     svg [fill="#000" i], svg [fill="#000000" i], svg [fill="black" i] { fill: rgb(232, 232, 232); }
+    [data-chill-surface~="fill"], [data-chill-surface~="fill"] * { fill: var(--chill-surface) !important; }
+    [data-chill-surface~="self"] { background-color: var(--chill-surface) !important; }
+    [data-chill-surface~="before"]::before { background-color: var(--chill-surface) !important; }
+    [data-chill-surface~="after"]::after { background-color: var(--chill-surface) !important; }
     [data-chill-focus] { background-color: rgb(68, 68, 74) !important; }
     ${INLINE.map((p) => `[data-chill~="${p}"] { ${p}: var(--chill-i-${p}) !important; }`).join('\n')}
   `;
@@ -27,6 +31,7 @@ const Oscuro = (() => {
 
   const roots = new Map(); // documento o shadow root -> { tag, observer }
   let parsed = new WeakMap(); // hoja -> { count, css }
+  const masks = new Set(); // selectores de elementos recortados con una máscara
   const remote = new Map(); // dirección -> hoja descargada
   let active = false;
   let extra = ''; // retoques de este sitio, de ajustes.js
@@ -71,6 +76,7 @@ const Oscuro = (() => {
       } else if (rule instanceof CSSKeyframesRule) {
         out += convertKeyframes(rule, base);
       } else if (rule.style && (rule.selectorText || rule.constructor.name === 'CSSNestedDeclarations')) {
+        if (rule.selectorText && /mask(-image)?:/.test(rule.style.cssText)) masks.add(rule.selectorText);
         const body = declarations(rule.style, base, all) + (rule.cssRules?.length ? convertRules(rule.cssRules, base, all) : '');
         if (body) out += rule.selectorText ? `${rule.selectorText} { ${body}}\n` : body;
       } else if (rule.cssRules) {
@@ -187,9 +193,47 @@ const Oscuro = (() => {
     }
   }
 
+  // Algunas páginas dibujan esquinas redondeadas con una figura del mismo color
+  // del fondo. El modo oscuro la toma por un ícono claro y la deja blanca. Si al
+  // oscurecer su color da justo el fondo que tiene detrás, es parte del fondo.
+  let shapesTimer = 0;
+  function checkShapes() {
+    clearTimeout(shapesTimer);
+    shapesTimer = setTimeout(() => {
+      if (!active) return;
+      for (const root of roots.keys()) {
+        for (const svg of root.querySelectorAll('svg')) {
+          const shape = svg.querySelector('path, rect, circle, polygon') || svg;
+          blend(svg, 'fill', getComputedStyle(shape).fill);
+        }
+        for (const selector of masks) {
+          for (const part of selector.split(/,(?![^(]*\))/)) {
+            const pseudo = part.match(/::?(before|after)\s*$/)?.[1];
+            let found = [];
+            try { found = root.querySelectorAll(part.replace(/::?(before|after)\s*$/, '') || '*'); } catch { continue; }
+            for (const el of found) blend(el, pseudo || 'self', getComputedStyle(el, pseudo ? '::' + pseudo : null).backgroundColor);
+          }
+        }
+      }
+    }, 300);
+  }
+  function blend(el, kind, color) {
+    const c = Color.parse(color);
+    // El blanco puro se deja: casi siempre es un ícono sobre una foto o un botón.
+    if (!c || c[3] < .9 || Math.min(...c.slice(0, 3)) < 235 || Math.min(...c.slice(0, 3)) === 255) return;
+    const dark = Color.convert(color, 'bg');
+    for (let n = el.parentElement || el.getRootNode().host; n; n = n.parentElement || n.getRootNode().host) {
+      if (getComputedStyle(n).backgroundColor !== dark) continue;
+      el.style.setProperty('--chill-surface', dark);
+      el.dataset.chillSurface = [...new Set([...(el.dataset.chillSurface || '').split(' ').filter(Boolean), kind])].join(' ');
+      return;
+    }
+  }
+
   function schedule() {
     if (timer || !active) return;
     timer = requestAnimationFrame(() => { timer = 0; if (active) roots.forEach((_, root) => build(root)); });
+    checkShapes();
   }
 
   function watch(root) {
@@ -207,7 +251,7 @@ const Oscuro = (() => {
           if (n === tag) continue;
           if (n.nodeType === 1) {
             if (n.matches('style, link') || n.querySelector('style, link')) schedule();
-            if (document.readyState !== 'loading') scan(n);
+            if (document.readyState !== 'loading') { scan(n); checkShapes(); }
           }
           if (n === document.body) schedule();
         }
@@ -218,7 +262,7 @@ const Oscuro = (() => {
     observer.observe(root, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['style', 'media', 'disabled', 'href'] });
     root.addEventListener('load', onLoad, true);
     build(root);
-    if (document.readyState !== 'loading') scan(root);
+    if (document.readyState !== 'loading') { scan(root); checkShapes(); }
   }
   const onLoad = (e) => { if (e.target.localName === 'link') schedule(); };
 
@@ -226,6 +270,7 @@ const Oscuro = (() => {
     if (!active) return;
     scan(document);
     roots.forEach((_, root) => build(root));
+    checkShapes();
   }
   document.addEventListener('DOMContentLoaded', ready);
 

@@ -141,5 +141,5 @@ const Color = (() => {
     try { return `url("${new URL(path, base).href}")`; } catch { return url; }
   }
 
-  return { convertValue, convertTriplet };
+  return { convert, convertValue, convertTriplet, parse };
 })();
