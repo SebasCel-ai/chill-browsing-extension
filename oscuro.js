@@ -14,15 +14,14 @@ const Oscuro = (() => {
     'border-top': 'bd', 'border-right': 'bd', 'border-bottom': 'bd', 'border-left': 'bd',
   };
   const INLINE = Object.keys(ROLES);
+  const SURFACE = ['background-color', 'background-image', 'box-shadow', 'border-top-color', 'border-right-color', 'border-bottom-color', 'border-left-color'];
   const BASE = `
     html { color-scheme: dark !important; }
     :where(html) { color: rgb(232, 232, 232); }
     :where(svg:not([fill])) { fill: rgb(232, 232, 232); }
     svg [fill="#000" i], svg [fill="#000000" i], svg [fill="black" i] { fill: rgb(232, 232, 232); }
-    [data-chill-surface~="fill"], [data-chill-surface~="fill"] * { fill: var(--chill-surface) !important; }
-    [data-chill-surface~="self"] { background-color: var(--chill-surface) !important; }
-    [data-chill-surface~="before"]::before { background-color: var(--chill-surface) !important; }
-    [data-chill-surface~="after"]::after { background-color: var(--chill-surface) !important; }
+    [data-chill-surface~="self-fill"] { fill: var(--chill-s-self-fill) !important; }
+    ${['self', 'before', 'after'].map((k) => SURFACE.map((p) => `[data-chill-surface~="${k}-${p}"]${k === 'self' ? '' : '::' + k} { ${p}: var(--chill-s-${k}-${p}) !important; }`).join('\n')).join('\n')}
     [data-chill-focus] { background-color: rgb(68, 68, 74) !important; }
     ${INLINE.map((p) => `[data-chill~="${p}"] { ${p}: var(--chill-i-${p}) !important; }`).join('\n')}
   `;
@@ -31,7 +30,7 @@ const Oscuro = (() => {
 
   const roots = new Map(); // documento o shadow root -> { tag, observer }
   let parsed = new WeakMap(); // hoja -> { count, css }
-  const masks = new Set(); // selectores de elementos recortados con una máscara
+  const drawn = new Set(); // selectores de ::before y ::after, que pueden dibujar una esquina
   const remote = new Map(); // dirección -> hoja descargada
   let active = false;
   let extra = ''; // retoques de este sitio, de ajustes.js
@@ -76,7 +75,9 @@ const Oscuro = (() => {
       } else if (rule instanceof CSSKeyframesRule) {
         out += convertKeyframes(rule, base);
       } else if (rule.style && (rule.selectorText || rule.constructor.name === 'CSSNestedDeclarations')) {
-        if (rule.selectorText && /mask(-image)?:/.test(rule.style.cssText)) masks.add(rule.selectorText);
+        for (const part of (rule.selectorText || '').split(/,(?![^(]*\))/)) {
+          if (/::?(before|after)\s*$/.test(part)) drawn.add(part.trim());
+        }
         const body = declarations(rule.style, base, all) + (rule.cssRules?.length ? convertRules(rule.cssRules, base, all) : '');
         if (body) out += rule.selectorText ? `${rule.selectorText} { ${body}}\n` : body;
       } else if (rule.cssRules) {
@@ -194,40 +195,82 @@ const Oscuro = (() => {
   }
 
   // Algunas páginas dibujan esquinas redondeadas con una figura del mismo color
-  // del fondo. El modo oscuro la toma por un ícono claro y la deja blanca. Si al
-  // oscurecer su color da justo el fondo que tiene detrás, es parte del fondo.
+  // del fondo, que el modo oscuro puede tomar por un ícono y dejar clara. Si al
+  // oscurecer su color da justo el fondo de al lado, es parte de ese fondo.
   let shapesTimer = 0;
   function checkShapes() {
-    clearTimeout(shapesTimer);
+    if (shapesTimer) return;
     shapesTimer = setTimeout(() => {
+      shapesTimer = 0;
       if (!active) return;
       for (const root of roots.keys()) {
-        for (const svg of root.querySelectorAll('svg')) {
-          const shape = svg.querySelector('path, rect, circle, polygon') || svg;
-          blend(svg, 'fill', getComputedStyle(shape).fill);
+        for (const el of root.querySelectorAll('svg :is(path, rect, circle, polygon, use), body :empty:not(svg *, script, style, link, img, input, br)')) {
+          if (el.ownerSVGElement) blend(el, 'self', ['fill']);
+          else blend(el, 'self', SURFACE);
         }
-        for (const selector of masks) {
-          for (const part of selector.split(/,(?![^(]*\))/)) {
-            const pseudo = part.match(/::?(before|after)\s*$/)?.[1];
-            let found = [];
-            try { found = root.querySelectorAll(part.replace(/::?(before|after)\s*$/, '') || '*'); } catch { continue; }
-            for (const el of found) blend(el, pseudo || 'self', getComputedStyle(el, pseudo ? '::' + pseudo : null).backgroundColor);
-          }
+        for (const selector of drawn) {
+          const [, host, kind] = selector.match(/^(.*?)::?(before|after)$/s) || [];
+          if (!kind) continue;
+          let found = [];
+          try { found = root.querySelectorAll(host.trim() || '*'); } catch { continue; }
+          for (const el of found) blend(el, kind, SURFACE);
         }
       }
-    }, 300);
+    }, 400);
   }
-  function blend(el, kind, color) {
-    const c = Color.parse(color);
-    // El blanco puro se deja: casi siempre es un ícono sobre una foto o un botón.
-    if (!c || c[3] < .9 || Math.min(...c.slice(0, 3)) < 235 || Math.min(...c.slice(0, 3)) === 255) return;
-    const dark = Color.convert(color, 'bg');
-    for (let n = el.parentElement || el.getRootNode().host; n; n = n.parentElement || n.getRootNode().host) {
-      if (getComputedStyle(n).backgroundColor !== dark) continue;
-      el.style.setProperty('--chill-surface', dark);
-      el.dataset.chillSurface = [...new Set([...(el.dataset.chillSurface || '').split(' ').filter(Boolean), kind])].join(' ');
-      return;
+
+  const LIGHT = /rgba?\([^()]+\)|(?:#|%23)[\da-f]{6}\b/gi;
+  function blend(el, kind, props) {
+    const style = getComputedStyle(el, kind === 'self' ? null : '::' + kind);
+    if (kind !== 'self' && style.content === 'none') return;
+    let around = null;
+    for (const p of props) {
+      const value = style.getPropertyValue(p);
+      if (value === 'none') continue;
+      if (p.startsWith('border-') && style.getPropertyValue(p.replace('color', 'width')) === '0px') continue;
+      const next = value.replace(LIGHT, (token) => {
+        const color = token.replace('%23', '#');
+        const c = Color.parse(color);
+        // El blanco puro se deja: casi siempre es un ícono sobre una foto o un botón.
+        if (!c || c[3] < .9 || Math.min(c[0], c[1], c[2]) < 235 || Math.min(c[0], c[1], c[2]) === 255) return token;
+        const dark = Color.convert(color, 'bg');
+        around ??= surroundings(el);
+        if (!around.has(dark)) return token;
+        return token.startsWith('%23') ? encodeURIComponent(dark) : dark;
+      });
+      if (next === value) continue;
+      const key = `${kind}-${p}`;
+      el.style.setProperty(`--chill-s-${key}`, next);
+      const keys = new Set((el.dataset.chillSurface || '').split(' ').filter(Boolean));
+      el.dataset.chillSurface = [...keys.add(key)].join(' ');
     }
+  }
+
+  // Los fondos que rodean a un elemento: el que tiene detrás y los que quedan
+  // justo por fuera de sus esquinas.
+  function surroundings(el) {
+    const found = new Set();
+    const solid = (n) => {
+      const color = getComputedStyle(n).backgroundColor;
+      return (Color.parse(color)?.[3] ?? 0) > .9 ? color : null;
+    };
+    for (let n = el; (n = n.parentElement || n.getRootNode().host);) {
+      const color = solid(n);
+      if (!color) continue;
+      // Sobre un botón o una franja de color, lo claro sí es un ícono.
+      const [r, g, b] = Color.parse(color);
+      if (Math.max(r, g, b) > 75 || Math.max(r, g, b) - Math.min(r, g, b) > 12) return found;
+      found.add(color);
+      break;
+    }
+    const box = (el.ownerSVGElement || el).getBoundingClientRect();
+    for (const x of [box.left - 4, box.right + 4]) {
+      for (const y of [box.top - 4, box.bottom + 4]) {
+        const color = document.elementsFromPoint(x, y).map(solid).find(Boolean);
+        if (color) found.add(color);
+      }
+    }
+    return found;
   }
 
   function schedule() {
